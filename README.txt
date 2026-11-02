@@ -9,7 +9,7 @@ Group Members & Email Addresses:
 Versioning
 ==========
 
-Github Link: 
+Github Link: https://github.com/JonLin228/CS371_Fall26_Project_Linton_Krouse
 
 General Info
 ============
