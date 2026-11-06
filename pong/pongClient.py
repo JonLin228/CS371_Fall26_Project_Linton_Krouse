@@ -84,7 +84,21 @@ def playGame(screenWidth:int, screenHeight:int, playerPaddle:str, client:socket.
         # Your code here to send an update to the server on your paddle's information,
         # where the ball is and the current score.
         # Feel free to change when the score is updated to suit your needs/requirements
-        
+        clientData = {
+            "paddle_y": playerPaddleObj.rect.y,
+            "paddle_moving": playerPaddleObj.moving,
+            "ball_x": ball.rect.x,
+            "ball_y:" ball.rect.y,
+            "ball_dx": ball.dx,
+            "ball_dy": ball.dy,
+            "lScore": lScore,
+            "rScore": rScore,
+            "sync": sync
+        }
+        try: 
+            client.sendall(pickle.dumps(clientData))
+        except Exception:
+            pass
         
         # =========================================================================================
 
@@ -153,14 +167,30 @@ def playGame(screenWidth:int, screenHeight:int, playerPaddle:str, client:socket.
         # then you are ahead of them in time, if theirs is larger, they are ahead of you, and you need to
         # catch up (use their info)
         sync += 1
-        # =========================================================================================
+        
         # Send your server update here at the end of the game loop to sync your game with your
         # opponent's game
-
+        # =========================================================================================
+        # Receive server update at the end of the game loop to sync with opponent
+        # =========================================================================================
+        try:
+            packet = client.recv(4096)
+            if packet:
+                serverData = pickle.loads(packet)
+                opponentPaddleObj.rect.y = serverData.get("paddle_y", opponentPaddleObj.rect.y)
+                
+                # If opponent's sync count is ahead, sync scores and ball state
+                if serverData.get("sync", 0) > sync:
+                    sync = serverData.get("sync", sync)
+                    lScore = serverData.get("lScore", lScore)
+                    rScore = serverData.get("rScore", rScore)
+                    ball.rect.x = serverData.get("ball_x", ball.rect.x)
+                    ball.rect.y = serverData.get("ball_y", ball.rect.y)
+        except (BlockingIOError, socket.error):
+            pass
         # =========================================================================================
 
-
-
+    
 
 # This is where you will connect to the server to get the info required to call the game loop.  Mainly
 # the screen width, height and player paddle (either "left" or "right")
@@ -179,17 +209,37 @@ def joinServer(ip:str, port:str, errorLabel:tk.Label, app:tk.Tk) -> None:
     client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
     # Get the required information from your server (screen width, height & player paddle, "left or "right)
+    try:
+        client.connect((ip, int(port)))
+    except Exception as e:
+        errorLabel.config(text=f"Connection failed: {e}")
+        errorLabel.update()
+        return
+        
+    # Receive initial configuration from the server
+    try:
+        initData = pickle.loads(client.recv(4096))
+        screenWidth = initData["screenWidth"]
+        screenHeight = initData["screenHeight"]
+        playerPaddle = initData["playerPaddle"] # left or right
+    except Exception as e:
+        errorLabel.config(text=f"Failed to receive setup info: {e}")
+        errorLabel.update()
+        client.close()
+        return
 
 
     # If you have messages you'd like to show the user use the errorLabel widget like so
-    errorLabel.config(text=f"Some update text. You input: IP: {ip}, Port: {port}")
+    # errorLabel.config(text=f"Some update text. You input: IP: {ip}, Port: {port}")
     # You may or may not need to call this, depending on how many times you update the label
-    errorLabel.update()     
-
+    
+    errorLabel.config(text = "Connected, Starting Game...")
+    errorLabel.update()
+    
     # Close this window and start the game with the info passed to you from the server
-    #app.withdraw()     # Hides the window (we'll kill it later)
-    #playGame(screenWidth, screenHeight, ("left"|"right"), client)  # User will be either left or right paddle
-    #app.quit()         # Kills the window
+    app.withdraw()     # Hides the window (we'll kill it later)
+    playGame(screenWidth, screenHeight, ("left"|"right"), client)  # User will be either left or right paddle
+    app.quit()         # Kills the window
 
 
 # This displays the opening screen, you don't need to edit this (but may if you like)
@@ -223,7 +273,7 @@ def startScreen():
     app.mainloop()
 
 if __name__ == "__main__":
-    #startScreen()
+    startScreen()
     
     # Uncomment the line below if you want to play the game without a server to see how it should work
     # the startScreen() function should call playGame with the arguments given to it by the server this is
