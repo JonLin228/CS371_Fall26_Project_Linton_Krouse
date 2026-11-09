@@ -21,7 +21,7 @@ import pickle
 HOST = '0.0.0.0'
 PORT = 12345
 
-clients[]
+clients = []
 game_state = {
   "paddle_y": 215, #placeholder position for paddle
   "ball_x": 320,
@@ -30,7 +30,7 @@ game_state = {
   "rScore": 0,
   "sync": 0
 }
-state_lock = threading,Lock()
+state_lock = threading.Lock()
 
 def handle_client(conn, player_id, opponent_conn_ref):
   """Handles communication with an individual connected client."""
