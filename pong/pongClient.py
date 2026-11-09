@@ -7,6 +7,7 @@
 # Misc:
 # =================================================================================================
 
+import pickle
 import pygame
 import tkinter as tk
 import sys
@@ -89,8 +90,6 @@ def playGame(screenWidth:int, screenHeight:int, playerPaddle:str, client:socket.
             "paddle_moving": playerPaddleObj.moving,
             "ball_x": ball.rect.x,
             "ball_y": ball.rect.y,
-            "ball_dx": ball.dx,
-            "ball_dy": ball.dy,
             "lScore": lScore,
             "rScore": rScore,
             "sync": sync
@@ -238,7 +237,7 @@ def joinServer(ip:str, port:str, errorLabel:tk.Label, app:tk.Tk) -> None:
     
     # Close this window and start the game with the info passed to you from the server
     app.withdraw()     # Hides the window (we'll kill it later)
-    playGame(screenWidth, screenHeight, ("left"|"right"), client)  # User will be either left or right paddle
+    playGame(screenWidth, screenHeight, playerPaddle, client)  # User will be either left or right paddle
     app.quit()         # Kills the window
 
 
