@@ -88,7 +88,7 @@ def playGame(screenWidth:int, screenHeight:int, playerPaddle:str, client:socket.
             "paddle_y": playerPaddleObj.rect.y,
             "paddle_moving": playerPaddleObj.moving,
             "ball_x": ball.rect.x,
-            "ball_y:" ball.rect.y,
+            "ball_y": ball.rect.y,
             "ball_dx": ball.dx,
             "ball_dy": ball.dy,
             "lScore": lScore,
