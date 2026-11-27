@@ -40,18 +40,19 @@ def handle_client(conn, player_id, opponent_conn_ref):
       data = conn.recv(4096)
       if not data:
         break
-        client_data = pickle.loads(data)
 
-        with state_lock:
-          # update game state params. from client's input
-          game_state["paddle_y"] = client_data.get("paddle_y", 215)
-          # if client's sync number is ahead, update shared state
-          if client_data.get("sync", 0) >= game_state["sync"]:
-                    game_state["sync"] = client_data.get("sync", 0)
-                    game_state["lScore"] = client_data.get("lScore", game_state["lScore"])
-                    game_state["rScore"] = client_data.get("rScore", game_state["rScore"])
-                    game_state["ball_x"] = client_data.get("ball_x", game_state["ball_x"])
-                    game_state["ball_y"] = client_data.get("ball_y", game_state["ball_y"])
+      client_data = pickle.loads(data)
+
+      with state_lock:
+        # update game state params. from client's input
+        game_state["paddle_y"] = client_data.get("paddle_y", 215)
+        # if client's sync number is ahead, update shared state
+        if client_data.get("sync", 0) >= game_state["sync"]:
+          game_state["sync"] = client_data.get("sync", 0)
+          game_state["lScore"] = client_data.get("lScore", game_state["lScore"])
+          game_state["rScore"] = client_data.get("rScore", game_state["rScore"])
+          game_state["ball_x"] = client_data.get("ball_x", game_state["ball_x"])
+          game_state["ball_y"] = client_data.get("ball_y", game_state["ball_y"])
         # relay updated state back to the client, to update opponent's position
         with state_lock:
           packet = pickle.dumps(game_state)
