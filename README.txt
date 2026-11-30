@@ -20,15 +20,31 @@ IP address and port, and plays against the other over the network.
 Run both programs from inside the pong folder, because the client loads its fonts, sounds and
 images from paths relative to that folder.
 
-Install Instructions
-====================
+Setup & Virtual Environment Instructions
+=========================================
 
-Run the following line to install the required libraries for this project:
+It is recommended to run the project inside a virtual environment to isolate dependencies:
 
-`pip3 install -r requirements.txt`
+1. Open your terminal inside the project root folder.
+2. Create the virtual environment:
+   `python3 -m venv venv`
+3. Activate the virtual environment:
+   - macOS / Linux: `source venv/bin/activate`
+   - Windows: `venv\Scripts\activate`
+4. Install the required libraries:
+   `pip install -r requirements.txt`
 
-Known Bugs
-==========
-- The server doesn't work because the logic isn't yet written.
-- The client doesn't speak to the server
+How to Run the Code
+===================
+
+1. Start the Server:
+   Open a terminal on the host machine, activate your virtual environment, and run:
+   `python pongServer.py`
+
+2. Start the Clients:
+   Open a terminal on each player's machine, activate your virtual environment, and       run:
+   `python pongClient.py`
+   
+   Enter the server's IP address and port (12345) into the Tkinter startup window and     click Join.
+   Once both players connect, the game will launch simultaneously.
 
