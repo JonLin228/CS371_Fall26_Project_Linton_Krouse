@@ -31,11 +31,19 @@ state_lock = threading.Lock()
 
 # ---- Message framing ------------------------------------------------------------------------
 def send_msg(sock: socket.socket, obj: dict) -> None:
+# Author: Jonathan Linton, Rafe Krouse
+# Purpose: Serializes a dictionary  to JSON, prefixes it with a 4-byte length header, and sends it.
+# Pre: sock must be an active socket connection; obj must be a dictionary
+# Post: Data is fully transmitted across the socket
     data = json.dumps(obj).encode("utf-8")
     sock.sendall(struct.pack("!I", len(data)) + data)
 
 
 def recv_exact(sock: socket.socket, n: int) -> bytes:
+# Author: Jonathan Linton, Rafe Krouse
+# Purpose: Reads exactly n bytes from the socket to prevent fragmented reads
+# Pre: sock must be connected; n must be an integer > 0
+# Post: Returns exactly n bytes from the socket buffer.
     buf = b""
     while len(buf) < n:
         chunk = sock.recv(n - len(buf))
@@ -46,6 +54,10 @@ def recv_exact(sock: socket.socket, n: int) -> bytes:
 
 
 def recv_msg(sock: socket.socket) -> dict:
+# Author: Jonathan Linton, Rafe Krouse
+# Purpose: Receives and decodes a length-prefixed JSON message
+# Pre: sock must be an sctive socket connection
+# Post: Returns the decoded dictionary received from client
     length = struct.unpack("!I", recv_exact(sock, 4))[0]
     return json.loads(recv_exact(sock, length).decode("utf-8"))
 # ---------------------------------------------------------------------------------------------
@@ -53,6 +65,10 @@ def recv_msg(sock: socket.socket) -> dict:
 
 def handle_client(conn: socket.socket, player_id: str) -> None:
     """Receives one client's update, merges it into the shared state, replies with the state."""
+# Author: Jonathan Linton, Rafe Krouse
+# Purpose: Handles communication with an individual client thread, updating state and broadcasting snapshots
+# Pre: conn must be a connected client socket, player_id must be "left" or "right"
+# Post: Continuously listens for client updates, updates shared state, and replies with state snapshots
     try:
         while True:
             client_data = recv_msg(conn)
@@ -77,6 +93,10 @@ def handle_client(conn: socket.socket, player_id: str) -> None:
 
 
 def start_server() -> None:
+# Author: Jonathan Linton, Rafe Krouse
+# Purpose: Binds the server socket, accepts two incoming client connections, assigns roles (left or right) and starts relay threads
+# Pre: PORT and HOST must be available and unblocked
+# POST: Starts active client handler threads and manages the server lifecycle.
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     server.bind((HOST, PORT))
