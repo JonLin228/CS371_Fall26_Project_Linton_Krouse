@@ -8,24 +8,32 @@
 #                           socket so the game loop never blocks and never falls behind.
 # =================================================================================================
 
-import json
+import json # added to save game states
 import pygame
 import tkinter as tk
 import sys
 import socket
-import struct
-import threading
+import struct # added to use alongside json
+import threading # added because we use threads
 
 from assets.code.helperCode import *
 
 
-# ---- Message framing ------------------------------------------------------------------------
+# Added: Message framing and background networking thread------------------------------
 def send_msg(sock: socket.socket, obj: dict) -> None:
+# Author: Jonathan Linton, Rafe Krouse
+# Purpose: Serializes a dictionary to JSON, adds a 4-byte length prefix, and sends it over the socket.
+# Pre: sock must be active, connected socket; obj must be a JSON-serializable dictionary
+# Post: The length-prefixed byte stream is transmitted to the remote socket
     data = json.dumps(obj).encode("utf-8")
     sock.sendall(struct.pack("!I", len(data)) + data)
 
 
 def recv_exact(sock: socket.socket, n: int) -> bytes:
+# Author: Jonathan Linton, Rafe Krouse
+# Purpose: Reads exactly n bytes from a socket stream to prevent partial frame reads
+# Pre: sock must be an active socket connection; n must be a positive integer
+# Post: Returns exactly n bytes of raw data read from the socket stream
     buf = b""
     while len(buf) < n:
         chunk = sock.recv(n - len(buf))
@@ -36,12 +44,20 @@ def recv_exact(sock: socket.socket, n: int) -> bytes:
 
 
 def recv_msg(sock: socket.socket) -> dict:
+# Author: Jonathan Linton, Rafe Krouse
+# Purpose: Receives a length-prefixed JSON message from the socket
+# Pre: sock must be an active socket connection
+# Post: Returns the decoded dictionary object sent by the remote host
     length = struct.unpack("!I", recv_exact(sock, 4))[0]
     return json.loads(recv_exact(sock, length).decode("utf-8"))
 
 
 def receiverThread(client: socket.socket, shared: dict, lock: threading.Lock) -> None:
     """Continuously reads server messages and keeps only the newest state."""
+# Author: Jonathan Linton, Rafe Krouse
+# Purpose: Continuously reads incoming server messages in a background thread and updates shared state
+# Pre: client must be a connected socket, shared must be a shared dictionary, lock must be a threading Lock
+# Post: Continuously updates the shared dictionary with the newest game state or sets the disconnected flag
     while True:
         try:
             msg = recv_msg(client)
@@ -53,9 +69,8 @@ def receiverThread(client: socket.socket, shared: dict, lock: threading.Lock) ->
             shared.update(msg)
 # ---------------------------------------------------------------------------------------------
 
-
+# given in assignment--------------------------------------------------------------------------
 def playGame(screenWidth: int, screenHeight: int, playerPaddle: str, client: socket.socket) -> None:
-
     # Pygame inits
     pygame.mixer.pre_init(44100, -16, 2, 2048)
     pygame.init()
@@ -70,6 +85,7 @@ def playGame(screenWidth: int, screenHeight: int, playerPaddle: str, client: soc
 
     # Display objects
     screen = pygame.display.set_mode((screenWidth, screenHeight))
+    #winmessage got moved because we ran into connection problems where the score would stop updating
     topWall = pygame.Rect(-10, 0, screenWidth + 20, 10)
     bottomWall = pygame.Rect(-10, screenHeight - 10, screenWidth + 20, 10)
     centerLine = []
@@ -94,12 +110,20 @@ def playGame(screenWidth: int, screenHeight: int, playerPaddle: str, client: soc
 
     lScore = 0
     rScore = 0
+    # sync was also giving connection and lag issues
+    # instead we used a background "daemon receiver thread" called receiverThread
+    # combined with length-prefixed JSON message framing
+    # this gave the game a dedicated background thread that continuously reads the socket
+    # using recv_msg() without letting network latency freeze or lag the main Pygame render loop
+#---------------------------------------------------------------------------------------------
 
-    # Start the background reader
+# Added: Initialize and start background receiver daemon thread-------------------------------
     shared = {}
     lock = threading.Lock()
     threading.Thread(target=receiverThread, args=(client, shared, lock), daemon=True).start()
-
+#---------------------------------------------------------------------------------------------
+    
+# given in assignment ------------------------------------------------------------------------
     while True:
         # Wiping the screen
         screen.fill((0, 0, 0))
@@ -124,7 +148,9 @@ def playGame(screenWidth: int, screenHeight: int, playerPaddle: str, client: soc
         elif playerPaddleObj.moving == "up":
             if playerPaddleObj.rect.topleft[1] > 10:
                 playerPaddleObj.rect.y -= playerPaddleObj.speed
+#---------------------------------------------------------------------------------------------
 
+# Added: Fetch the latest shared state from the background thread safely-----------------------
         # Apply the latest server state
         with lock:
             state = dict(shared)
@@ -146,6 +172,9 @@ def playGame(screenWidth: int, screenHeight: int, playerPaddle: str, client: soc
             if newL != lScore or newR != rScore:
                 pointSound.play()
             lScore, rScore = newL, newR
+#----------------------------------------------------------------------------------------------
+
+# given in assignment -------------------------------------------------------------------------
 
         # If the game is over, display win message
         if lScore > 4 or rScore > 4:
@@ -155,9 +184,11 @@ def playGame(screenWidth: int, screenHeight: int, playerPaddle: str, client: soc
             textRect.center = ((screenWidth / 2), screenHeight / 2)
             screen.blit(textSurface, textRect)
         else:
+#----------------------------------------------------------------------------------------------
+
+# Added: Player 1 ownership of physics to prevent desyncs, the rest was given------------------
             # ==== Ball Logic =================================================================
             if playerPaddle == "left":
-                # Only Player 1 runs physics, collision detection, and scoring
                 ball.updatePos()
 
                 if ball.rect.x > screenWidth:
@@ -182,7 +213,9 @@ def playGame(screenWidth: int, screenHeight: int, playerPaddle: str, client: soc
 
             pygame.draw.rect(screen, WHITE, ball)
             # ==== End Ball Logic =============================================================
+#----------------------------------------------------------------------------------------------
 
+# Added: Send local paddle and authoritative state updates to the server----------------------
         # Send this frame's update to the server
         clientData = {"paddle_y": playerPaddleObj.rect.y}
         if playerPaddle == "left":
@@ -196,6 +229,9 @@ def playGame(screenWidth: int, screenHeight: int, playerPaddle: str, client: soc
             send_msg(client, clientData)
         except OSError:
             pass  # the receiver thread will flag the disconnect
+#----------------------------------------------------------------------------------------------
+
+# given in assignment -------------------------------------------------------------------------
 
         # Drawing center dotted line
         for i in centerLine:
@@ -213,6 +249,10 @@ def playGame(screenWidth: int, screenHeight: int, playerPaddle: str, client: soc
 
 
 def joinServer(ip: str, port: str, errorLabel: tk.Label, app: tk.Tk) -> None:
+# Author: Jonathan Linton, Rafe Krouse
+# Purpose: Connects the client to the server socket and initializes game configuration upon successful handshake.
+# Pre: ip must be a valid IP string, port must be a valid port string, errorLabel and app must be Tkinter widgets.
+# Post: Establishes socket connection, withdraws Tkinter window, and launches playGame().
     client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     client.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)  # no Nagle delay
 
@@ -246,20 +286,24 @@ def joinServer(ip: str, port: str, errorLabel: tk.Label, app: tk.Tk) -> None:
 
 
 def startScreen():
+# given in assignment
     app = tk.Tk()
     app.title("Server Info")
 
     image = tk.PhotoImage(file="./assets/images/logo.png")
+    
     titleLabel = tk.Label(image=image)
     titleLabel.grid(column=0, row=0, columnspan=2)
 
     ipLabel = tk.Label(text="Server IP:")
     ipLabel.grid(column=0, row=1, sticky="W", padx=8)
+    
     ipEntry = tk.Entry(app)
     ipEntry.grid(column=1, row=1)
 
     portLabel = tk.Label(text="Server Port:")
     portLabel.grid(column=0, row=2, sticky="W", padx=8)
+    
     portEntry = tk.Entry(app)
     portEntry.grid(column=1, row=2)
 
@@ -274,3 +318,4 @@ def startScreen():
 
 if __name__ == "__main__":
     startScreen()
+#---------------------------------------------------------------------------------------------
