@@ -1,1 +1,4 @@
-pygame==2.5.2
+# pygame 2.5.2 can't be installed on Python 3.13 or newer, so those versions use pygame-ce instead.
+# It is a drop-in replacement: the code still says "import pygame" and nothing else changes.
+pygame==2.5.2; python_version < "3.13"
+pygame-ce==2.5.6; python_version >= "3.13"
